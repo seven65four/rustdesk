@@ -1,0 +1,219 @@
+name: FDL QuickSupport macOS
+
+on:
+  push:
+    branches:
+      - codex/fdl-quicksupport-windows
+    paths:
+      - '.github/workflows/fdl-quicksupport-macos.yml'
+      - 'flutter/macos/**'
+      - 'res/fdl/*macos.sh'
+      - 'src/common.rs'
+    tags:
+      - fdl-quicksupport-macos-sign-v*
+  workflow_dispatch:
+    inputs:
+      request_signing:
+        description: Request Developer ID signing and notarization
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  VCPKG_COMMIT: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+  NASM_SHA256: 0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75
+
+jobs:
+  generate-bridge:
+    if: github.repository == 'seven65four/rustdesk'
+    uses: ./.github/workflows/bridge.yml
+
+  build-macos:
+    needs: generate-bridge
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            triplet: arm64-osx
+            flutter: "3.44.9"
+            bridge: bridge-artifact-flutter-3.44
+          - arch: x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            triplet: x64-osx
+            flutter: "3.24.5"
+            bridge: bridge-artifact
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Restore Flutter and Rust bridge
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ matrix.bridge }}
+          path: .
+
+      - name: Install native dependencies
+        shell: bash
+        run: |
+          brew install llvm gnu-sed
+          if ! command -v pkg-config >/dev/null; then
+            brew install pkg-config
+          fi
+          mkdir -p "$RUNNER_TEMP/fdl-nasm"
+          cd "$RUNNER_TEMP/fdl-nasm"
+          curl -fsSL -o nasm.zip https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          printf '%s  nasm.zip\n' "$NASM_SHA256" | shasum -a 256 -c -
+          unzip -q nasm.zip
+          "$PWD/nasm-2.16.03/nasm" --version
+          printf '%s\n' "$PWD/nasm-2.16.03" >> "$GITHUB_PATH"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter }}
+
+      - name: Apply the upstream Flutter compatibility patches
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          flutter_sdk="$(cd "$(dirname "$(command -v flutter)")/.." && pwd)"
+          export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+          if [[ "$ARCH" == arm64 ]]; then
+            flutter config --no-enable-swift-package-manager
+            bash .github/patches/apply_flutter_3.44_source_patches.sh
+          else
+            git -C "$flutter_sdk" apply "$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          fi
+          binding="$flutter_sdk/packages/flutter/lib/src/scheduler/binding.dart"
+          sed -i 's@^\([[:space:]]*\)_setFramesEnabledState(false);@\1//_setFramesEnabledState(false);@' "$binding"
+          grep -Fq '//_setFramesEnabledState(false);' "$binding"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: "1.81"
+          targets: ${{ matrix.target }}
+
+      - name: Set up vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT }}
+
+      - name: Install the pinned libraries
+        shell: bash
+        env:
+          TRIPLET: ${{ matrix.triplet }}
+        run: '"$VCPKG_ROOT/vcpkg" install --triplet "$TRIPLET" --x-install-root="$VCPKG_ROOT/installed"'
+
+      - name: Build the application
+        shell: bash
+        run: bash res/fdl/build-macos.sh
+
+      - name: Archive the build input with its macOS bundle links
+        shell: bash
+        run: |
+          mkdir -p dist/unsigned
+          ditto -c -k --sequesterRsrc --keepParent \
+            flutter/build/macos/Build/Products/Release/RustDesk.app dist/unsigned/macos-signing-input.zip
+
+      - name: Upload the intermediate build input
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: FDL-QuickSupport-macos-build-input-${{ matrix.arch }}
+          path: dist/unsigned/macos-signing-input.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  sign-macos:
+    if: >-
+      ${{ github.repository == 'seven65four/rustdesk' &&
+          ((github.event_name == 'workflow_dispatch' && inputs.request_signing) ||
+           startsWith(github.ref, 'refs/tags/fdl-quicksupport-macos-sign-v')) }}
+    needs: build-macos
+    environment: fdl-quicksupport-apple
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - name: Check Developer ID and notary configuration
+        env:
+          APPLE_CERT_P12_B64: ${{ secrets.APPLE_CERT_P12_B64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY_P8_B64: ${{ secrets.APPLE_NOTARY_KEY_P8_B64 }}
+          APPLE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_SIGN_IDENTITY: ${{ vars.APPLE_SIGN_IDENTITY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        shell: bash
+        run: |
+          for name in APPLE_CERT_P12_B64 APPLE_CERT_PASSWORD APPLE_NOTARY_KEY_P8_B64 \
+              APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID APPLE_SIGN_IDENTITY APPLE_TEAM_ID; do
+            if [[ -z "${!name}" ]]; then
+              printf 'Apple signing configuration missing: %s\n' "$name" >&2
+              exit 1
+            fi
+          done
+
+      - name: Check out the signing scripts
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Restore the application built by this run
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: FDL-QuickSupport-macos-build-input-${{ matrix.arch }}
+          path: dist/unsigned
+
+      - name: Unpack the app and check architecture
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          app_directory=flutter/build/macos/Build/Products/Release
+          mkdir -p "$app_directory"
+          ditto -x -k dist/unsigned/macos-signing-input.zip "$app_directory"
+          lipo -verify_arch "$ARCH" "$app_directory/RustDesk.app/Contents/MacOS/RustDesk"
+
+      - name: Import the FDL Developer ID into the runner keychain
+        uses: apple-actions/import-codesign-certs@253ddeeac23f2bdad1646faac5c8c2832e800071 # v1
+        with:
+          p12-file-base64: ${{ secrets.APPLE_CERT_P12_B64 }}
+          p12-password: ${{ secrets.APPLE_CERT_PASSWORD }}
+          keychain: fdl-quicksupport
+
+      - name: Sign the app and DMG, notarize and check Gatekeeper
+        env:
+          APPLE_NOTARY_KEY_P8_B64: ${{ secrets.APPLE_NOTARY_KEY_P8_B64 }}
+          APPLE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_SIGN_IDENTITY: ${{ vars.APPLE_SIGN_IDENTITY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        shell: bash
+        run: bash res/fdl/sign-notarize-macos.sh
+
+      - name: Upload the notarized DMG and its SHA-256
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: FDL-QuickSupport-notarized-macos-${{ matrix.arch }}
+          path: |
+            dist/signed/FDL-QuickSupport-1.5.3-${{ matrix.arch }}.dmg
+            dist/signed/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
