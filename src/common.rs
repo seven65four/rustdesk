@@ -2507,6 +2507,32 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
+    #[cfg(windows)]
+    {
+        *config::APP_NAME.write().unwrap() = "FDLQuickSupport".to_owned();
+        config::DEFAULT_SETTINGS.write().unwrap().extend([
+            (
+                "custom-rendezvous-server".to_owned(),
+                "relay.fdlsolutions.com.do".to_owned(),
+            ),
+            (
+                "relay-server".to_owned(),
+                "relay.fdlsolutions.com.do:21117".to_owned(),
+            ),
+            (
+                "key".to_owned(),
+                "KkWV8XMzS5zm0uNatM4FamtRk7kljobQKYbi5iQweeQ=".to_owned(),
+            ),
+        ]);
+        config::OVERWRITE_SETTINGS
+            .write()
+            .unwrap()
+            .insert("approve-mode".to_owned(), "click".to_owned());
+        config::HARD_SETTINGS
+            .write()
+            .unwrap()
+            .insert("disable-installation".to_owned(), "Y".to_owned());
+    }
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());

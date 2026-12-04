@@ -8,6 +8,12 @@
   <b>We need your help to translate this README, <a href="https://github.com/rustdesk/rustdesk/tree/master/src/lang">RustDesk UI</a> and <a href="https://github.com/rustdesk/doc.rustdesk.com">RustDesk Doc</a> to your native language</b>
 </p>
 
+## FDL QuickSupport
+
+FDL QuickSupport is a Windows x64 portable client built from RustDesk 1.5.3 for attended remote support. The client is preconfigured for the FDL relay and requires the person receiving support to accept the session.
+
+[Build and release notes](res/fdl/README.md) · [Code signing policy](res/fdl/CODE-SIGNING.md) · [Privacy](res/fdl/PRIVACY.md) · [AGPL-3.0](LICENCE)
+
 > [!Caution]
 > **Misuse Disclaimer:** <br>
 > The developers of RustDesk do not condone or support any unethical or illegal use of this software. Misuse, such as unauthorized access, control or invasion of privacy, is strictly against our guidelines. The authors are not responsible for any misuse of the application.

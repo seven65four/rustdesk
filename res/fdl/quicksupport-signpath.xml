@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="FDL-QuickSupport.exe" product-name="FDL QuickSupport" product-version="1.5.3" original-filename="FDL-QuickSupport.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
