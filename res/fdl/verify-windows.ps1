@@ -1,13 +1,20 @@
 param(
     [Parameter(Mandatory)]
     [string] $Path,
+    [Parameter(Mandatory)]
+    [ValidateSet('x64', 'arm64')]
+    [string] $Architecture,
     [switch] $Signed
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/windows-pe.ps1"
 $exe = Get-Item -LiteralPath $Path
 if ($exe.Name -cne 'FDL-QuickSupport.exe') {
     throw "Unexpected filename: $($exe.Name)"
+}
+if ((Get-WindowsPeArchitecture -Path $exe.FullName) -ne $Architecture) {
+    throw "Unexpected PE architecture: expected $Architecture"
 }
 $info = $exe.VersionInfo
 if ($info.ProductName -cne 'FDL QuickSupport' -or $info.ProductVersion -cne '1.5.3') {
@@ -31,4 +38,11 @@ elseif ($signature.Status -ne 'NotSigned') {
 }
 
 $sha256 = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-"$sha256  $($exe.Name)" | Set-Content -LiteralPath (Join-Path $exe.DirectoryName 'SHA256SUMS.txt')
+if ($Signed) {
+    $outputName = "FDL-QuickSupport-1.5.3-$Architecture.exe"
+    Move-Item -LiteralPath $exe.FullName -Destination (Join-Path $exe.DirectoryName $outputName)
+}
+else {
+    $outputName = $exe.Name
+}
+"$sha256  $outputName" | Set-Content -LiteralPath (Join-Path $exe.DirectoryName 'SHA256SUMS.txt')

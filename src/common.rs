@@ -2507,7 +2507,7 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(windows)]
     {
         *config::APP_NAME.write().unwrap() = "FDLQuickSupport".to_owned();
         config::DEFAULT_SETTINGS.write().unwrap().extend([

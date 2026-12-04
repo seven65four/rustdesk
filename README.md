@@ -10,7 +10,7 @@
 
 ## FDL QuickSupport
 
-FDL QuickSupport is built from RustDesk 1.5.3 for attended remote support on Windows x64 and macOS. The client is preconfigured for the FDL relay and requires the person receiving support to accept the session.
+FDL QuickSupport is based on RustDesk 1.5.3 for attended remote support on Windows x86, x64 and ARM64. The three versions are preconfigured for the FDL relay.
 
 [Build and release notes](res/fdl/README.md) · [Code signing policy](res/fdl/CODE-SIGNING.md) · [Privacy](res/fdl/PRIVACY.md) · [AGPL-3.0](LICENCE)
 

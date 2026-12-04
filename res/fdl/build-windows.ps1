@@ -1,3 +1,9 @@
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('x64', 'arm64')]
+    [string] $Architecture
+)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
@@ -9,9 +15,13 @@ try {
         }
     }
 
-    python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+    $features = @('--portable', '--flutter', '--skip-portable-pack', '--hwcodec')
+    if ($Architecture -eq 'x64') {
+        $features += '--vram'
+    }
+    python build.py @features
 
-    $bundle = (Resolve-Path 'flutter/build/windows/x64/runner/Release').Path
+    $bundle = (Resolve-Path "flutter/build/windows/$Architecture/runner/Release").Path
     $upstreamExe = Join-Path $bundle 'rustdesk.exe'
     $innerExe = Join-Path $bundle 'FDLQuickSupport.exe'
     if (-not (Test-Path -LiteralPath $upstreamExe -PathType Leaf)) {
@@ -19,7 +29,7 @@ try {
     }
     Move-Item -LiteralPath $upstreamExe -Destination $innerExe -Force
 
-    python -m pip install brotli==1.1.0
+    python -m pip install --only-binary=:all: brotli==1.2.1
     python libs/portable/generate.py -f "$bundle" -o libs/portable -e "$innerExe"
 
     $portable = 'target/release/rustdesk-portable-packer.exe'
