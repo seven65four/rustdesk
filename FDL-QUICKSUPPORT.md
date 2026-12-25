@@ -64,14 +64,34 @@ for example, **`1.5.3-1`** is the first FDL release built from the RustDesk
 
 - **Integrity:** compare the SHA-256 of your download with the checksums
   published in the release notes.
-- **Publisher / code signing:** public code signing for this project has
-  been applied for with **SignPath Foundation** (free code signing for open
-  source projects). Once approved, Windows will show **“SignPath
-  Foundation”** as the publisher of release binaries, and the signature will
-  chain to a publicly trusted CA. Until then, release binaries carry no
+- **Publisher / code signing:** see the code signing policy below. Until
+  SignPath Foundation approval is active, the x64/ARM64 binaries carry no
   public-CA signature — verify them by checksum and by downloading only from
   this repository's Releases page or from FDL's own download portal, which
   links back here.
+
+## Code signing policy
+
+The full policy, in Spanish, is published by FDL Solutions at
+**https://fdlsolutions.com.do/firma-de-codigo**. Summary:
+
+- **Scope.** The Windows **x64 and ARM64** executables built by FDL from
+  this repository are signed through **SignPath Foundation**. The **x86**
+  executable is the official upstream RustDesk binary and keeps its upstream
+  publisher signature (PURSLANE); FDL does not re-sign it. No drivers, no
+  macOS builds, no third-party binaries.
+- **What gets signed.** Only artifacts built by GitHub Actions from tagged
+  releases of this public repository are submitted for signing. **No
+  locally built binary is ever signed.**
+- **Roles.** Author/committer and reviewer: **FDL Solutions SRL**
+  (GitHub: `seven65four`). Approver: a single person — the owner of FDL
+  Solutions SRL — who reviews the version and SHA-256 and approves every
+  signing request manually, with MFA enabled on GitHub and SignPath.
+- **Attribution.** Free code signing provided by SignPath.io, certificate by
+  SignPath Foundation.
+- **Privacy.** FDL QuickSupport connects only to FDL's own rendezvous/relay
+  servers when the user starts a support session. Privacy policy:
+  https://fdlsolutions.com.do/privacidad.
 
 ## Maintainer
 
