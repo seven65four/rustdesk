@@ -1,3 +1,5 @@
+> **FDL QuickSupport — maintained fork.** This public fork of RustDesk is maintained by **FDL Solutions SRL** and produces the **FDL QuickSupport** client used in its customer support service: what it changes, how it is built in GitHub Actions, how releases are published and how to verify them → **[FDL-QUICKSUPPORT.md](FDL-QUICKSUPPORT.md)**.
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
